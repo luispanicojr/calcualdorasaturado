@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Vapor Sat." />
+  <meta name="description" content="Calculadora offline de propriedades termodinâmicas do vapor saturado (IAPWS-IF97)." />
+
+  <title>Vapor Saturado — Calculadora IAPWS-IF97</title>
+
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Cabeçalho -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v4M8 4.5c0 2 1.5 3 1.5 4.5M16 4.5c0 2-1.5 3-1.5 4.5"/>
+            <path d="M6 12h12a2 2 0 0 1 2 2v4a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-4a2 2 0 0 1 2-2Z"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Vapor Saturado</h1>
+          <span class="subtitle">IAPWS-IF97 · Offline</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Alternar tema claro/escuro" title="Alternar tema">
+          <svg id="themeIconSun" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="app-main">
+      <!-- ABA 1: CALCULADORA -->
+      <section id="tab-calc" class="tab-panel active" aria-label="Calculadora">
+        <!-- Cartão de Entrada -->
+        <div class="card input-card">
+          <div class="segmented-control" role="tablist" aria-label="Modo de cálculo">
+            <button type="button" class="seg-btn active" data-mode="pressure" role="tab" aria-selected="true">
+              Por Pressão
+            </button>
+            <button type="button" class="seg-btn" data-mode="temperature" role="tab" aria-selected="false">
+              Por Temperatura
+            </button>
+          </div>
+
+          <div class="input-row">
+            <div class="input-group">
+              <label for="mainInput" id="mainInputLabel">Pressão</label>
+              <input
+                id="mainInput"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                value="10"
+                placeholder="Ex: 10"
+              />
+            </div>
+            <div class="unit-group">
+              <label for="inputUnit">Unidade</label>
+              <select id="inputUnit" aria-label="Unidade de entrada">
+                <!-- Preenchido via JS conforme o modo -->
+              </select>
+            </div>
+          </div>
+
+          <!-- Atalhos rápidos -->
+          <div class="presets-row" id="presetsRow" aria-label="Valores rápidos"></div>
+
+          <!-- Título (x) -->
+          <div class="quality-box">
+            <div class="quality-header">
+              <label for="qualitySlider">Título do vapor (<em>x</em>)</label>
+              <span class="quality-badge" id="qualityDisplay">1,00 (Vapor Seco)</span>
+            </div>
+            <input
+              id="qualitySlider"
+              type="range"
+              min="0"
+              max="1"
+              step="0.01"
+              value="1"
+            />
+            <div class="quality-quick">
+              <button type="button" class="chip-btn" data-q="0">0 (Líq.)</button>
+              <button type="button" class="chip-btn" data-q="0.5">0,50</button>
+              <button type="button" class="chip-btn" data-q="0.95">0,95</button>
+              <button type="button" class="chip-btn active" data-q="1">1,00 (Seco)</button>
+            </div>
+          </div>
+
+          <div id="errorBanner" class="error-banner hidden" role="alert"></div>
+        </div>
+
+        <!-- Resultado Principal (Placa do Instrumento) -->
+        <div id="resultsContainer">
+          <div class="hero-result card">
+            <div class="hero-top">
+              <div class="hero-primary">
+                <span class="hero-label" id="heroLabel">Temperatura de Saturação</span>
+                <div class="hero-value" id="heroValue">—</div>
+                <div class="hero-sub" id="heroSub">—</div>
+              </div>
+              <button id="copyResultBtn" class="copy-btn" type="button" title="Copiar resumo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+                <span>Copiar</span>
+              </button>
+            </div>
+
+            <!-- Barra de Faixa de Saturação (Ponto Triplo -> Ponto Crítico) -->
+            <div class="sat-meter" aria-label="Posição na curva de saturação">
+              <div class="sat-meter-labels">
+                <span>0,01 °C</span>
+                <span id="satMeterStatus">CURVA DE SATURAÇÃO</span>
+                <span>373,95 °C (Crítico)</span>
+              </div>
+              <div class="sat-track">
+                <div class="sat-fill" id="satFill"></div>
+                <div class="sat-thumb" id="satThumb"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Seletor de Unidades de Saída -->
+          <div class="output-units-bar">
+            <div class="ou-item">
+              <span>Energia:</span>
+              <select id="energyUnit" aria-label="Unidade de energia">
+                <option value="kJ">kJ/kg</option>
+                <option value="kcal">kcal/kg</option>
+                <option value="BTU">BTU/lb</option>
+              </select>
+            </div>
+            <div class="ou-item">
+              <span>Volume:</span>
+              <select id="volUnit" aria-label="Unidade de volume">
+                <option value="SI">m³/kg · kg/m³</option>
+                <option value="IMP">ft³/lb · lb/ft³</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Card de Mistura (visível quando x < 1) -->
+          <div id="mixtureCard" class="card prop-card hidden">
+            <div class="prop-card-header">
+              <h2>Mistura Líquido + Vapor <span class="badge-accent" id="mixBadge">x = 0,95</span></h2>
+            </div>
+            <div class="prop-grid-2">
+              <div class="prop-cell">
+                <span class="prop-name">Entalpia (h)</span>
+                <span class="prop-val" id="mixH">—</span>
+              </div>
+              <div class="prop-cell">
+                <span class="prop-name">Entropia (s)</span>
+                <span class="prop-val" id="mixS">—</span>
+              </div>
+              <div class="prop-cell">
+                <span class="prop-name">Volume esp. (v)</span>
+                <span class="prop-val" id="mixV">—</span>
+              </div>
+              <div class="prop-cell">
+                <span class="prop-name">Densidade (ρ)</span>
+                <span class="prop-val" id="mixRho">—</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Entalpia -->
+          <div class="card prop-card">
+            <div class="prop-card-header">
+              <h2>Entalpia Específica (h)</h2>
+              <span class="unit-tag" data-energy-tag>kJ/kg</span>
+            </div>
+            <div class="enthalpy-bar-wrap" aria-label="Proporção entre calor sensível e calor latente">
+              <div class="enthalpy-bar">
+                <div class="eb-hf" id="ebHf" style="width: 30%"></div>
+                <div class="eb-hfg" id="ebHfg" style="width: 70%"></div>
+              </div>
+              <div class="enthalpy-legend">
+                <span class="leg-hf"><i class="dot"></i>Sensível (h<sub>f</sub>) <strong id="pctHf">—</strong></span>
+                <span class="leg-hfg"><i class="dot"></i>Latente (h<sub>fg</sub>) <strong id="pctHfg">—</strong></span>
+              </div>
+            </div>
+            <div class="prop-grid-3">
+              <div class="prop-cell">
+                <span class="prop-name">Líquido (h<sub>f</sub>)</span>
+                <span class="prop-val" id="valHf">—</span>
+              </div>
+              <div class="prop-cell highlight">
+                <span class="prop-name">Latente (h<sub>fg</sub>)</span>
+                <span class="prop-val" id="valHfg">—</span>
+              </div>
+              <div class="prop-cell">
+                <span class="prop-name">Vapor (h<sub>g</sub>)</span>
+                <span class="prop-val" id="valHg">—</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Volume Específico e Densidade -->
+          <div class="card prop-card">
+            <div class="prop-card-header">
+              <h2>Volume Específico &amp; Densidade</h2>
+              <span class="unit-tag" id="volTag">m³/kg</span>
+            </div>
+            <div class="prop-grid-3">
+              <div class="prop-cell">
+                <span class="prop-name">Vol. Líq. (v<sub>f</sub>)</span>
+                <span class="prop-val" id="valVf">—</span>
+              </div>
+              <div class="prop-cell">
+                <span class="prop-name">Vol. Vap. (v<sub>g</sub>)</span>
+                <span class="prop-val" id="valVg">—</span>
+              </div>
+              <div class="prop-cell highlight">
+                <span class="prop-name">Dens. Vap. (ρ<sub>g</sub>)</span>
+                <span class="prop-val" id="valRhog">—</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Entropia -->
+          <div class="card prop-card">
+            <div class="prop-card-header">
+              <h2>Entropia Específica (s)</h2>
+              <span class="unit-tag" data-entropy-tag>kJ/(kg·K)</span>
+            </div>
+            <div class="prop-grid-3">
+              <div class="prop-cell">
+                <span class="prop-name">Líquido (s<sub>f</sub>)</span>
+                <span class="prop-val" id="valSf">—</span>
+              </div>
+              <div class="prop-cell">
+                <span class="prop-name">Evap. (s<sub>fg</sub>)</span>
+                <span class="prop-val" id="valSfg">—</span>
+              </div>
+              <div class="prop-cell">
+                <span class="prop-name">Vapor (s<sub>g</sub>)</span>
+                <span class="prop-val" id="valSg">—</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Energia Interna -->
+          <div class="card prop-card">
+            <div class="prop-card-header">
+              <h2>Energia Interna (u)</h2>
+              <span class="unit-tag" data-energy-tag>kJ/kg</span>
+            </div>
+            <div class="prop-grid-2">
+              <div class="prop-cell">
+                <span class="prop-name">Líquido (u<sub>f</sub>)</span>
+                <span class="prop-val" id="valUf">—</span>
+              </div>
+              <div class="prop-cell">
+                <span class="prop-name">Vapor (u<sub>g</sub>)</span>
+                <span class="prop-val" id="valUg">—</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Conversões de Pressão -->
+          <div class="card prop-card">
+            <div class="prop-card-header">
+              <h2>Pressões Equivalentes</h2>
+            </div>
+            <div class="prop-grid-3" id="pressureEquivGrid">
+              <div class="prop-cell">
+                <span class="prop-name">bar (abs)</span>
+                <span class="prop-val" id="eqBarAbs">—</span>
+              </div>
+              <div class="prop-cell">
+                <span class="prop-name">bar g (man.)</span>
+                <span class="prop-val" id="eqBarG">—</span>
+              </div>
+              <div class="prop-cell">
+                <span class="prop-name">kgf/cm² (abs)</span>
+                <span class="prop-val" id="eqKgf">—</span>
+              </div>
+              <div class="prop-cell">
+                <span class="prop-name">psi (abs)</span>
+                <span class="prop-val" id="eqPsi">—</span>
+              </div>
+              <div class="prop-cell">
+                <span class="prop-name">kPa (abs)</span>
+                <span class="prop-val" id="eqKpa">—</span>
+              </div>
+              <div class="prop-cell">
+                <span class="prop-name">MPa (abs)</span>
+                <span class="prop-val" id="eqMpa">—</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 2: TABELA RÁPIDA -->
+      <section id="tab-table" class="tab-panel" aria-label="Tabela de Vapor">
+        <div class="card">
+          <div class="table-controls">
+            <h2>Tabela de Vapor Saturado</h2>
+            <div class="segmented-control small" role="tablist">
+              <button type="button" class="seg-btn active" data-table-mode="bar_g">bar g</button>
+              <button type="button" class="seg-btn" data-table-mode="bar_abs">bar abs</button>
+              <button type="button" class="seg-btn" data-table-mode="temp_c">°C</button>
+            </div>
+          </div>
+          <p class="hint-text">Toque em qualquer linha para abrir na calculadora.</p>
+          <div class="table-scroll">
+            <table class="steam-table">
+              <thead>
+                <tr>
+                  <th id="thCol1">P (bar g)</th>
+                  <th id="thCol2">T (°C)</th>
+                  <th>h<sub>f</sub></th>
+                  <th>h<sub>fg</sub></th>
+                  <th>h<sub>g</sub></th>
+                  <th>v<sub>g</sub></th>
+                </tr>
+              </thead>
+              <tbody id="steamTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 3: SOBRE / INSTALAR -->
+      <section id="tab-about" class="tab-panel" aria-label="Sobre e Instalação">
+        <div class="card about-card">
+          <h2>Instalar no Celular (Offline)</h2>
+          <p>Este aplicativo é um <strong>PWA</strong>. Depois de aberto uma vez, funciona <strong>100% sem internet</strong>.</p>
+          <div class="install-steps">
+            <div class="install-os">
+              <h3>Android (Chrome)</h3>
+              <ol>
+                <li>Toque no menu <strong>⋮</strong> (canto superior direito).</li>
+                <li>Selecione <strong>Adicionar à tela inicial</strong> ou <strong>Instalar aplicativo</strong>.</li>
+              </ol>
+            </div>
+            <div class="install-os">
+              <h3>iPhone / iPad (Safari)</h3>
+              <ol>
+                <li>Toque no ícone <strong>Compartilhar</strong> (quadrado com seta para cima).</li>
+                <li>Role e toque em <strong>Adicionar à Tela de Início</strong>.</li>
+              </ol>
+            </div>
+          </div>
+          <button id="pwaInstallBtn" class="primary-btn hidden" type="button">
+            Instalar Aplicativo Agora
+          </button>
+        </div>
+
+        <div class="card about-card">
+          <h2>Referência Termodinâmica</h2>
+          <ul class="info-list">
+            <li><strong>Padrão:</strong> IAPWS-IF97 (Industrial Formulation 1997) para linha de saturação (Região 4), líquido saturado (Região 1) e vapor saturado (Região 2).</li>
+            <li><strong>Região Crítica (350 °C – 373,946 °C):</strong> Equações auxiliares de Wagner &amp; Pruss (IAPWS-95) combinadas com relação de Clapeyron.</li>
+            <li><strong>Pressão Manométrica (bar g):</strong> Considera pressão atmosférica padrão de <code>1,01325 bar</code> (1 atm).</li>
+            <li><strong>Faixa válida:</strong> 0,01 °C a 373,946 °C (0,00612 bar abs a 220,64 bar abs).</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <!-- Navegação Inferior Mobile -->
+    <nav class="bottom-nav" aria-label="Navegação principal">
+      <button type="button" class="nav-btn active" data-tab="calc">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8" y2="10.01"/><line x1="12" y1="10" x2="12" y2="10.01"/><line x1="16" y1="10" x2="16" y2="10.01"/><line x1="8" y1="14" x2="8" y2="14.01"/><line x1="12" y1="14" x2="12" y2="14.01"/><line x1="16" y1="14" x2="16" y2="14.01"/><line x1="8" y1="18" x2="12" y2="18"/><line x1="16" y1="18" x2="16" y2="18.01"/>
+        </svg>
+        <span>Calculadora</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="table">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="10" y1="3" x2="10" y2="21"/>
+        </svg>
+        <span>Tabela</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="about">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+        </svg>
+        <span>Instalar</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="steam-if97.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0f172a"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="#17223b" stroke="#38bdf8" stroke-width="10"/>
+  <g fill="none" stroke="#38bdf8" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 88v56"/>
+    <path d="M180 120c0 34 26 48 26 76"/>
+    <path d="M332 120c0 34-26 48-26 76"/>
+    <path d="M136 252h240a28 28 0 0 1 28 28v56a76 76 0 0 1-76 76H184a76 76 0 0 1-76-76v-56a28 28 0 0 1 28-28Z"/>
+  </g>
+  <text x="256" y="346" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="64" font-weight="800" fill="#f59e0b">H₂O</text>
+</svg>
